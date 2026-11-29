@@ -5,9 +5,9 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/sticker.dart';
 import '../../../explore/presentation/widgets/explore_go_card.dart';
 import '../../../home/domain/go_group.dart';
-import '../../../home/presentation/widgets/go_detail_sheet.dart';
 import '../../../shell/presentation/main_shell.dart';
 import '../../data/joined_go_store.dart';
+import 'chat_room_page.dart';
 import '../widgets/community_empty_state.dart';
 import '../widgets/community_tabs.dart';
 import '../widgets/crown_icon.dart';
@@ -101,7 +101,11 @@ class _CommunityPageState extends State<CommunityPage> {
       for (final group in joined) ...[
         ExploreGoCard(
           group: group,
-          onTap: () => showGoDetailSheet(context, group),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ChatRoomPage(group: group),
+            ),
+          ),
         ),
         const SizedBox(height: 12),
       ],
