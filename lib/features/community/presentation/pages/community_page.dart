@@ -7,6 +7,7 @@ import '../../../explore/presentation/widgets/explore_go_card.dart';
 import '../../../home/domain/go_group.dart';
 import '../../../shell/presentation/main_shell.dart';
 import '../../data/joined_go_store.dart';
+import '../../data/owned_go_store.dart';
 import 'chat_room_page.dart';
 import '../widgets/community_empty_state.dart';
 import '../widgets/community_tabs.dart';
@@ -113,14 +114,49 @@ class _CommunityPageState extends State<CommunityPage> {
   }
 
   Widget _yourGoTab(BuildContext context) {
-    return CommunityEmptyState(
-      icon: const CrownIcon(size: 32),
-      title: 'GO pertamamu?',
-      description:
-          'Punya akses merch luar negeri? Lengkapi data calon seller dan '
-          'mulai dari sini.',
-      buttonLabel: 'Daftar jadi seller',
-      onPressed: () => showSellerRegistrationSheet(context),
+    return ValueListenableBuilder<List<GoGroup>>(
+      valueListenable: OwnedGoStore.owned,
+      builder: (context, owned, _) {
+        // Belum punya GO: ajak mendaftar jadi seller.
+        if (owned.isEmpty) {
+          return CommunityEmptyState(
+            icon: const CrownIcon(size: 32),
+            title: 'GO pertamamu?',
+            description:
+                'Punya akses merch luar negeri? Lengkapi data calon seller '
+                'dan mulai dari sini.',
+            buttonLabel: 'Daftar jadi seller',
+            onPressed: () => showSellerRegistrationSheet(context),
+          );
+        }
+
+        // Sudah punya GO: tampilkan daftar GO yang dikelola.
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'GO yang kamu kelola',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: AppColors.ink,
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (final group in owned) ...[
+              ExploreGoCard(
+                group: group,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ChatRoomPage(group: group),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ],
+        );
+      },
     );
   }
 }

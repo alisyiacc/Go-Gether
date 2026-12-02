@@ -11,7 +11,7 @@ import '../../../home/presentation/widgets/go_detail_sheet.dart';
 import '../../data/chat_store.dart';
 import '../../data/gallery_store.dart';
 import '../../data/joined_go_store.dart';
-import '../../data/seller_status_store.dart';
+import '../../data/owned_go_store.dart';
 import '../../domain/chat_message.dart';
 import '../../domain/gallery_photo.dart';
 import '../widgets/community_tabs.dart';
@@ -35,6 +35,9 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
   final ImagePicker _picker = ImagePicker();
 
   int _tab = 0; // 0 = Chat, 1 = Galeri
+
+  /// true bila user adalah pemilik (admin) GO ini.
+  bool get _isOwner => OwnedGoStore.isOwner(widget.group);
 
   @override
   void initState() {
@@ -73,7 +76,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
 
   void _send() {
     if (_controller.text.trim().isEmpty) return;
-    ChatStore.send(widget.group, _controller.text);
+    ChatStore.send(widget.group, _controller.text, asAdmin: _isOwner);
     _controller.clear();
     _focus.requestFocus();
     _afterSend();
@@ -98,7 +101,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
       if (!mounted) return;
       final caption = await showPhotoSendSheet(context, bytes);
       if (caption == null || !mounted) return;
-      ChatStore.sendPhoto(widget.group, bytes, caption);
+      ChatStore.sendPhoto(widget.group, bytes, caption, asAdmin: _isOwner);
       _afterSend();
     } catch (_) {
       _showError('Tidak bisa membuka galeri. Coba lagi.');
@@ -297,15 +300,18 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
               ),
             ),
           ),
-          const SizedBox(width: 10),
-          // Tombol keluar grup (pojok kanan atas).
-          _SquareIconButton(
-            icon: Icons.logout_rounded,
-            tooltip: 'Keluar dari GO',
-            color: const Color(0xFFB3412F),
-            borderColor: const Color(0xFFE8C3BB),
-            onTap: _confirmLeave,
-          ),
+          // Tombol keluar grup (pojok kanan atas). Pemilik GO tidak
+          // keluar dari grupnya sendiri, jadi tombolnya disembunyikan.
+          if (!_isOwner) ...[
+            const SizedBox(width: 10),
+            _SquareIconButton(
+              icon: Icons.logout_rounded,
+              tooltip: 'Keluar dari GO',
+              color: const Color(0xFFB3412F),
+              borderColor: const Color(0xFFE8C3BB),
+              onTap: _confirmLeave,
+            ),
+          ],
         ],
       ),
     );
@@ -428,9 +434,11 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
 
   // ----- tab Galeri -----
   Widget _buildGallery(GoGroup group) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: SellerStatusStore.registered,
-      builder: (context, isSeller, _) {
+    return ValueListenableBuilder<List<GoGroup>>(
+      valueListenable: OwnedGoStore.owned,
+      builder: (context, _, __) {
+        // Hanya pemilik (admin) GO ini yang boleh menambah foto dagangan.
+        final isSeller = OwnedGoStore.isOwner(group);
         return ValueListenableBuilder<List<GalleryPhoto>>(
           valueListenable: GalleryStore.photos(group),
           builder: (context, photos, _) {
@@ -616,6 +624,31 @@ class _SquareIconButton extends StatelessWidget {
   }
 }
 
+/// Lencana "ADMIN" untuk pesan dari pemilik / seller grup.
+class _AdminBadge extends StatelessWidget {
+  const _AdminBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.ink,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        'ADMIN',
+        style: GoogleFonts.plusJakartaSans(
+          fontSize: 9.5,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.8,
+          color: AppColors.lime,
+        ),
+      ),
+    );
+  }
+}
+
 class _MessageItem extends StatelessWidget {
   const _MessageItem({required this.message});
 
@@ -680,6 +713,27 @@ class _MessageItem extends StatelessWidget {
               crossAxisAlignment:
                   mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
               children: [
+                if (message.senderName != null || message.isAdmin)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          message.senderName ?? 'Kamu',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                        if (message.isAdmin) ...[
+                          const SizedBox(width: 6),
+                          const _AdminBadge(),
+                        ],
+                      ],
+                    ),
+                  ),
                 if (message.hasImage)
                   GestureDetector(
                     onTap: () => openPhotoViewer(context, message.imageBytes!),

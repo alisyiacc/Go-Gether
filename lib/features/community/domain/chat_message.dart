@@ -7,6 +7,8 @@ class ChatMessage {
     required this.sentAt,
     this.isMine = false,
     this.isSystem = false,
+    this.isAdmin = false,
+    this.senderName,
     this.imageBytes,
   });
 
@@ -19,6 +21,12 @@ class ChatMessage {
 
   /// Pengumuman otomatis dari GOGether (tampil di tengah).
   final bool isSystem;
+
+  /// Pengirim adalah admin (pemilik / seller) grup ini.
+  final bool isAdmin;
+
+  /// Nama pengirim yang ditampilkan di atas bubble (opsional).
+  final String? senderName;
 
   /// Isi foto bila ini pesan foto (mis. bukti transfer).
   final Uint8List? imageBytes;

@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/icon_square_button.dart';
 import '../../../community/data/joined_go_store.dart';
+import '../../../community/data/owned_go_store.dart';
 import '../../../community/presentation/pages/chat_room_page.dart';
 import '../../domain/go_group.dart';
 import 'go_avatar.dart';
@@ -44,7 +45,9 @@ class _GoDetailSheet extends StatefulWidget {
 }
 
 class _GoDetailSheetState extends State<_GoDetailSheet> {
-  late bool _joined = JoinedGoStore.isJoined(widget.group);
+  // Pemilik GO otomatis dianggap anggota (admin).
+  late bool _joined = JoinedGoStore.isJoined(widget.group) ||
+      OwnedGoStore.isOwner(widget.group);
   bool _justJoined = false;
 
   void _join() {

@@ -8,6 +8,10 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/dark_button.dart';
 import '../../../../shared/widgets/icon_square_button.dart';
 import '../../../../shared/widgets/sticker.dart';
+import '../../../explore/data/explore_mock_data.dart';
+import '../../../home/domain/go_group.dart';
+import '../../../profile/data/profile_store.dart';
+import '../../data/owned_go_store.dart';
 import '../../data/seller_options.dart';
 import '../../data/seller_status_store.dart';
 import 'multi_choice_chips.dart';
@@ -41,6 +45,7 @@ class _SellerRegistrationSheetState extends State<_SellerRegistrationSheet> {
   int _step = 1;
 
   final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _goNameController = TextEditingController();
   DateTime? _birthDate;
   final Set<String> _categories = <String>{};
   final Set<String> _countries = <String>{};
@@ -52,6 +57,7 @@ class _SellerRegistrationSheetState extends State<_SellerRegistrationSheet> {
   @override
   void dispose() {
     _nameController.dispose();
+    _goNameController.dispose();
     super.dispose();
   }
 
@@ -73,11 +79,66 @@ class _SellerRegistrationSheetState extends State<_SellerRegistrationSheet> {
   bool get _underAge =>
       _birthDate != null && _ageOf(_birthDate!) < SellerOptions.minAge;
 
+  /// Nama GO sudah dipakai GO lain (contoh maupun milikmu).
+  bool get _goNameTaken {
+    final name = _goNameController.text.trim().toLowerCase();
+    if (name.isEmpty) return false;
+    final existing = <String>[
+      ...ExploreMockData.groups.map((g) => g.name),
+      ...OwnedGoStore.owned.value.map((g) => g.name),
+    ];
+    return existing.any((n) => n.toLowerCase() == name);
+  }
+
   bool get _step1Valid =>
       _nameController.text.trim().isNotEmpty &&
+      _goNameController.text.trim().isNotEmpty &&
+      !_goNameTaken &&
       _isAdult &&
       _categories.isNotEmpty &&
       _countries.isNotEmpty;
+
+  // ---------- membuat GO ----------
+
+  static const List<Color> _avatarColors = [
+    AppColors.lime,
+    AppColors.salmon,
+    AppColors.lavenderChip,
+  ];
+
+  String _initialsOf(String name) {
+    final words = name.trim().split(RegExp(r'\s+'));
+    if (words.length >= 2) {
+      return (words[0][0] + words[1][0]).toUpperCase();
+    }
+    final t = words.first;
+    return (t.length >= 2 ? t.substring(0, 2) : t).toUpperCase();
+  }
+
+  /// Dipanggil saat foto KTP dikirim: membuat GO milik user lalu menandai
+  /// status seller sebagai Registered.
+  void _finishRegistration() {
+    final goName = _goNameController.text.trim();
+    OwnedGoStore.add(
+      GoGroup(
+        rank: 0,
+        initials: _initialsOf(goName),
+        avatarColor:
+            _avatarColors[OwnedGoStore.owned.value.length % _avatarColors.length],
+        name: goName,
+        category:
+            SellerOptions.categories.where(_categories.contains).join(', '),
+        country: SellerOptions.countries.where(_countries.contains).join(', '),
+        members: 1,
+        rating: 0,
+        reviews: 0,
+        // Yang tampil ke publik adalah nama panggilan, bukan nama di KTP.
+        seller: ProfileStore.name.value,
+      ),
+    );
+    SellerStatusStore.markRegistered();
+    setState(() => _step = 3);
+  }
 
   String _formatDate(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')}/'
@@ -290,6 +351,43 @@ class _SellerRegistrationSheetState extends State<_SellerRegistrationSheet> {
         ),
       ),
       const SizedBox(height: 16),
+      Text('Nama GO', style: _labelStyle),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _goNameController,
+        onChanged: (_) => setState(() {}),
+        textCapitalization: TextCapitalization.words,
+        cursorColor: AppColors.ink,
+        style: GoogleFonts.plusJakartaSans(
+          fontSize: 14.5,
+          fontWeight: FontWeight.w500,
+          color: AppColors.ink,
+        ),
+        decoration: InputDecoration(
+          hintText: 'Nama GO-mu',
+          hintStyle: GoogleFonts.plusJakartaSans(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w500,
+            color: AppColors.hint,
+          ),
+          filled: true,
+          fillColor: AppColors.white,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          enabledBorder:
+              _border(_goNameTaken ? AppColors.alert : AppColors.inputBorder),
+          focusedBorder:
+              _border(_goNameTaken ? AppColors.alert : AppColors.ink),
+        ),
+      ),
+      if (_goNameTaken) ...[
+        const SizedBox(height: 6),
+        Text(
+          'Nama GO sudah dipakai. Coba nama lain.',
+          style: _helperStyle.copyWith(color: AppColors.alert),
+        ),
+      ],
+      const SizedBox(height: 16),
       Text('Kategori GO', style: _labelStyle),
       const SizedBox(height: 4),
       Text('Boleh pilih lebih dari satu.', style: _helperStyle),
@@ -310,7 +408,7 @@ class _SellerRegistrationSheetState extends State<_SellerRegistrationSheet> {
         onToggle: (v) => _toggle(_countries, v),
       ),
       const SizedBox(height: 20),
-           DarkButton(
+      DarkButton(
         label: 'Lanjut foto KTP',
         onPressed: _step1Valid ? () => setState(() => _step = 2) : null,
       ),
@@ -326,7 +424,7 @@ class _SellerRegistrationSheetState extends State<_SellerRegistrationSheet> {
       ),
       const SizedBox(height: 14),
       Text(
-                'Unggah foto KTP-mu dari galeri. Semua sudut kartu harus terlihat.',
+        'Unggah foto KTP-mu dari galeri. Semua sudut kartu harus terlihat.',
         style: _descStyle,
       ),
       const SizedBox(height: 16),
@@ -387,15 +485,10 @@ class _SellerRegistrationSheetState extends State<_SellerRegistrationSheet> {
         Text(_pickError!, style: _helperStyle.copyWith(color: AppColors.alert)),
       ],
       const SizedBox(height: 16),
-            DarkButton(
+      DarkButton(
         label: 'Kirim foto KTP',
         showArrow: false,
-        onPressed: _ktpBytes != null
-            ? () {
-                SellerStatusStore.markRegistered();
-                setState(() => _step = 3);
-              }
-            : null,
+        onPressed: _ktpBytes != null ? _finishRegistration : null,
       ),
     ];
   }
@@ -430,7 +523,8 @@ class _SellerRegistrationSheetState extends State<_SellerRegistrationSheet> {
       ),
       const SizedBox(height: 10),
       Text(
-        'Foto dan data KTP telah disimpan.',
+        '${_goNameController.text.trim()} sudah dibuat dan tampil di tab '
+        'Your GO.',
         textAlign: TextAlign.center,
         style: _descStyle,
       ),
