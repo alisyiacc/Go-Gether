@@ -241,7 +241,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                       size: 17, color: Color(0xFFB3412F)),
                   const SizedBox(width: 8),
                   Text(
-                    'Keluar ke sign in',
+                    'Sign Out',
                     style: GoogleFonts.plusJakartaSans(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w800,
