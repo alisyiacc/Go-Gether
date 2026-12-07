@@ -8,12 +8,10 @@ use Illuminate\Http\Request;
 
 class MessageController extends Controller
 {
-    // Ambil semua riwayat pesan di dalam 1 grup GO
     public function index(Request $request, GoGroup $goGroup)
     {
         $user = $request->user();
 
-        // Pastikan hanya anggota grup atau seller grup yang bisa membaca chat
         $isMember = $goGroup->members()->where('user_id', $user->id)->exists();
         $isSeller = $goGroup->seller_id === $user->id;
 
@@ -33,7 +31,7 @@ class MessageController extends Controller
         ]);
     }
 
-    // Kirim pesan teks baru ke grup GO
+    // Kirim pesan teks dan/atau foto ke grup GO
     public function store(Request $request, GoGroup $goGroup)
     {
         $user = $request->user();
@@ -48,12 +46,19 @@ class MessageController extends Controller
         }
 
         $validated = $request->validate([
-            'body' => 'required|string|max:2000',
+            'body' => 'required_without:image|nullable|string|max:2000',
+            'image' => 'required_without:body|nullable|image|mimes:jpg,jpeg,png|max:5120',
         ]);
+
+        $imagePath = null;
+        if ($request->hasFile('image')) {
+            $imagePath = $request->file('image')->store('chat_images', 'public');
+        }
 
         $message = $goGroup->messages()->create([
             'user_id' => $user->id,
-            'body' => $validated['body'],
+            'body' => $validated['body'] ?? null,
+            'image_path' => $imagePath,
         ]);
 
         $message->load('user:id,name');

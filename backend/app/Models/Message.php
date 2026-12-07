@@ -10,7 +10,15 @@ class Message extends Model
         'go_group_id',
         'user_id',
         'body',
+        'image_path',
     ];
+
+    protected $appends = ['image_url'];
+
+    public function getImageUrlAttribute()
+    {
+        return $this->image_path ? asset('storage/' . $this->image_path) : null;
+    }
 
     public function goGroup()
     {

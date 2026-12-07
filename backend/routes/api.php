@@ -20,7 +20,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/go-groups/{goGroup}/join', [GoGroupController::class, 'join']);
     Route::post('/go-groups/{goGroup}/leave', [GoGroupController::class, 'leave']);
 
-    // Chat Teks Grup GO
+    // Foto Profil GO & Galeri GO
+    Route::post('/go-groups/{goGroup}/avatar', [GoGroupController::class, 'updateAvatar']);
+    Route::post('/go-groups/{goGroup}/photos', [GoGroupController::class, 'addPhoto']);
+
+    // Chat Teks & Foto Grup GO
     Route::get('/go-groups/{goGroup}/messages', [MessageController::class, 'index']);
     Route::post('/go-groups/{goGroup}/messages', [MessageController::class, 'store']);
 

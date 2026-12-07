@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Country;
 use App\Models\GoGroup;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class GoGroupController extends Controller
 {
@@ -36,7 +37,7 @@ class GoGroupController extends Controller
 
     public function show(GoGroup $goGroup)
     {
-        $goGroup->load(['seller:id,name', 'country:id,name,code', 'category:id,name'])
+        $goGroup->load(['seller:id,name', 'country:id,name,code', 'category:id,name', 'photos'])
                 ->loadCount('members');
 
         return response()->json(['group' => $goGroup]);
@@ -60,5 +61,54 @@ class GoGroupController extends Controller
             'message' => 'Berhasil keluar dari ' . $goGroup->name,
             'members_count' => $goGroup->members()->count(),
         ]);
+    }
+
+    // Upload / Ganti Foto Profil GO (Khusus Seller Pemilik GO)
+    public function updateAvatar(Request $request, GoGroup $goGroup)
+    {
+        if ($goGroup->seller_id !== $request->user()->id) {
+            return response()->json(['message' => 'Hanya seller pemilik GO yang dapat mengubah foto profil.'], 403);
+        }
+
+        $request->validate([
+            'avatar' => 'required|image|mimes:jpg,jpeg,png|max:5120',
+        ]);
+
+        if ($goGroup->avatar_path) {
+            Storage::disk('public')->delete($goGroup->avatar_path);
+        }
+
+        $path = $request->file('avatar')->store('go_avatars', 'public');
+        $goGroup->update(['avatar_path' => $path]);
+
+        return response()->json([
+            'message' => 'Foto profil GO berhasil diperbarui.',
+            'avatar_url' => $goGroup->avatar_url,
+        ]);
+    }
+
+    // Tambah Foto ke Galeri GO (Khusus Seller Pemilik GO)
+    public function addPhoto(Request $request, GoGroup $goGroup)
+    {
+        if ($goGroup->seller_id !== $request->user()->id) {
+            return response()->json(['message' => 'Hanya seller pemilik GO yang dapat menambah foto galeri.'], 403);
+        }
+
+        $validated = $request->validate([
+            'photo' => 'required|image|mimes:jpg,jpeg,png|max:5120',
+            'caption' => 'nullable|string|max:255',
+        ]);
+
+        $path = $request->file('photo')->store('go_galleries', 'public');
+
+        $photo = $goGroup->photos()->create([
+            'photo_path' => $path,
+            'caption' => $validated['caption'] ?? null,
+        ]);
+
+        return response()->json([
+            'message' => 'Foto berhasil ditambahkan ke galeri GO.',
+            'photo' => $photo,
+        ], 201);
     }
 }

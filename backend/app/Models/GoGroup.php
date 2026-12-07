@@ -8,9 +8,16 @@ class GoGroup extends Model
 {
     protected $fillable = [
         'seller_id', 'country_id', 'category_id',
-        'name', 'initials', 'avatar_color', 'description',
-        'rating', 'reviews_count',
+        'name', 'initials', 'avatar_color', 'avatar_path',
+        'description', 'rating', 'reviews_count',
     ];
+
+    protected $appends = ['avatar_url'];
+
+    public function getAvatarUrlAttribute()
+    {
+        return $this->avatar_path ? asset('storage/' . $this->avatar_path) : null;
+    }
 
     public function seller()
     {
@@ -35,5 +42,10 @@ class GoGroup extends Model
     public function messages()
     {
         return $this->hasMany(Message::class);
+    }
+
+    public function photos()
+    {
+        return $this->hasMany(GoGroupPhoto::class);
     }
 }
