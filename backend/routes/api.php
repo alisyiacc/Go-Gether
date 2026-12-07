@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\GoGroupController;
+use App\Http\Controllers\Api\HomeInfoController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\SellerController;
@@ -12,6 +13,8 @@ Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
 Route::get('/go-groups', [GoGroupController::class, 'index']);
 Route::get('/go-groups/{goGroup}', [GoGroupController::class, 'show']);
+Route::get('/go-groups/{goGroup}/reviews', [ReviewController::class, 'index']);
+Route::get('/popup-events', [HomeInfoController::class, 'events']);
 
 // Terproteksi (Wajib Login / Token)
 Route::middleware('auth:sanctum')->group(function () {
@@ -29,7 +32,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/go-groups/{goGroup}/messages', [MessageController::class, 'index']);
     Route::post('/go-groups/{goGroup}/messages', [MessageController::class, 'store']);
 
+    // Ulasan Grup GO
+    Route::post('/go-groups/{goGroup}/reviews', [ReviewController::class, 'store']);
+
     // Daftar Seller & Pembuatan GO
     Route::post('/seller/register', [SellerController::class, 'registerSeller']);
     Route::post('/seller/go-groups', [SellerController::class, 'createGoGroup']);
+
+    // Notifikasi
+    Route::get('/notifications', [HomeInfoController::class, 'notifications']);
+    Route::post('/notifications/read-all', [HomeInfoController::class, 'markAllRead']);
 });
