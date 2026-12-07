@@ -30,4 +30,14 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+    public function sellerApplication()
+    {
+        return $this->hasOne(SellerApplication::class);
+    }
+
+    public function managedGoGroups()
+    {
+        return $this->hasMany(GoGroup::class, 'seller_id');
+    }
 }

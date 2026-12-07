@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\GoGroupController;
 use App\Http\Controllers\Api\MessageController;
+use App\Http\Controllers\Api\SellerController;
 use Illuminate\Support\Facades\Route;
 
 // Publik
@@ -22,4 +23,8 @@ Route::middleware('auth:sanctum')->group(function () {
     // Chat Teks Grup GO
     Route::get('/go-groups/{goGroup}/messages', [MessageController::class, 'index']);
     Route::post('/go-groups/{goGroup}/messages', [MessageController::class, 'store']);
+
+    // Daftar Seller & Pembuatan GO
+    Route::post('/seller/register', [SellerController::class, 'registerSeller']);
+    Route::post('/seller/go-groups', [SellerController::class, 'createGoGroup']);
 });
