@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\GoGroupController;
+use App\Http\Controllers\Api\MessageController;
 use Illuminate\Support\Facades\Route;
 
 // Publik
@@ -17,4 +18,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/go-groups/{goGroup}/join', [GoGroupController::class, 'join']);
     Route::post('/go-groups/{goGroup}/leave', [GoGroupController::class, 'leave']);
+
+    // Chat Teks Grup GO
+    Route::get('/go-groups/{goGroup}/messages', [MessageController::class, 'index']);
+    Route::post('/go-groups/{goGroup}/messages', [MessageController::class, 'store']);
 });

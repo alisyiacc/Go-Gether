@@ -31,4 +31,9 @@ class GoGroup extends Model
     {
         return $this->belongsToMany(User::class, 'go_group_members')->withTimestamps();
     }
+
+    public function messages()
+    {
+        return $this->hasMany(Message::class);
+    }
 }
