@@ -48,4 +48,9 @@ class GoGroup extends Model
     {
         return $this->hasMany(GoGroupPhoto::class);
     }
+    
+     public function reviews()
+    {
+        return $this->hasMany(Review::class);
+    }
 }
