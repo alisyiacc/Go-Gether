@@ -47,7 +47,7 @@ class TopGoCard extends StatelessWidget {
                   const SizedBox(width: 12),
                   GoAvatar(
                     initials: group.initials,
-                    color: group.avatarColor,
+                    color: group.avatarColor, goName: group.name,
                   ),
                   const SizedBox(width: 12),
                   Expanded(

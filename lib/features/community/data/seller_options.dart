@@ -1,3 +1,5 @@
+import '../../../core/constants/country_options.dart';
+
 /// Pilihan pada formulir pendaftaran calon seller.
 /// Tambah / ubah pilihan cukup di dua list ini.
 class SellerOptions {
@@ -10,20 +12,10 @@ class SellerOptions {
     'Anime',
     'Lakorn',
     'Donghua',
-    'Novel',
   ];
 
-  static const List<String> countries = [
-    'Jepang',
-    'Korea',
-    'Thailand',
-    'Cina',
-    'Taiwan',
-    'Makau',
-    'Filipina',
-    'Singapura',
-    'Vietnam',
-  ];
+  /// Negara: lihat lib/core/constants/country_options.dart.
+  static const List<String> countries = kCountryOptions;
 
   /// Usia minimal calon seller.
   static const int minAge = 18;

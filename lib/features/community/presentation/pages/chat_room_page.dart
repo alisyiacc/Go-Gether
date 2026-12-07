@@ -15,6 +15,7 @@ import '../../data/owned_go_store.dart';
 import '../../domain/chat_message.dart';
 import '../../domain/gallery_photo.dart';
 import '../widgets/community_tabs.dart';
+import '../widgets/go_avatar_sheet.dart';
 import '../widgets/photo_send_sheet.dart';
 import 'photo_viewer_page.dart';
 
@@ -266,7 +267,7 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
                 children: [
                   GoAvatar(
                     initials: group.initials,
-                    color: group.avatarColor,
+                    color: group.avatarColor, goName: group.name,
                     size: 42,
                   ),
                   const SizedBox(width: 10),
@@ -300,9 +301,15 @@ class _ChatRoomPageState extends State<ChatRoomPage> {
               ),
             ),
           ),
-          // Tombol keluar grup (pojok kanan atas). Pemilik GO tidak
-          // keluar dari grupnya sendiri, jadi tombolnya disembunyikan.
-          if (!_isOwner) ...[
+          // Pojok kanan atas: admin bisa ubah foto GO, anggota bisa keluar.
+          if (_isOwner) ...[
+            const SizedBox(width: 10),
+            _SquareIconButton(
+              icon: Icons.photo_camera_outlined,
+              tooltip: 'Ubah foto GO',
+              onTap: () => showGoAvatarSheet(context, group),
+            ),
+          ] else ...[
             const SizedBox(width: 10),
             _SquareIconButton(
               icon: Icons.logout_rounded,

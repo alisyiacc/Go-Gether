@@ -37,7 +37,7 @@ class ExploreGoCard extends StatelessWidget {
                 children: [
                   GoAvatar(
                     initials: group.initials,
-                    color: group.avatarColor,
+                    color: group.avatarColor, goName: group.name,
                     size: 50,
                   ),
                   const SizedBox(width: 14),

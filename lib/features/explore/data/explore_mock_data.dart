@@ -1,3 +1,4 @@
+import '../../../core/constants/country_options.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../home/data/home_mock_data.dart';
 import '../../home/domain/go_group.dart';
@@ -6,7 +7,8 @@ import '../../home/domain/go_group.dart';
 class ExploreMockData {
   ExploreMockData._();
 
-  /// Opsi filter. Tambah / ubah pilihan cukup di tiga list ini.
+  /// Opsi filter kategori. Daftar negara dibaca dari
+  /// lib/core/constants/country_options.dart.
   static const List<String> categories = [
     'Manhwa',
     'Manhua',
@@ -18,17 +20,7 @@ class ExploreMockData {
     'Novel',
   ];
 
-  static const List<String> countries = [
-    'Jepang',
-    'Korea',
-    'Thailand',
-    'Cina',
-    'Taiwan',
-    'Makau',
-    'Filipina',
-    'Singapura',
-    'Vietnam',
-  ];
+  static const List<String> countries = kCountryOptions;
 
   /// Semua GO: tiga GO teratas dari Beranda + GO tambahan.
   /// `rank: 0` berarti tidak masuk peringkat Top GO.
@@ -74,7 +66,7 @@ class ExploreMockData {
       rank: 0,
       initials: 'WP',
       avatarColor: AppColors.lime,
-      name: 'Winter Palette Club',  
+      name: 'Winter Palette GO',
       category: 'Manhwa',
       country: 'Korea',
       members: 126,

@@ -202,7 +202,7 @@ class _GoDetailSheetState extends State<_GoDetailSheet> {
           children: [
             GoAvatar(
               initials: group.initials,
-              color: group.avatarColor,
+              color: group.avatarColor, goName: group.name,
               size: 54,
             ),
             const SizedBox(width: 14),

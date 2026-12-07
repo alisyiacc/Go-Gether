@@ -187,7 +187,7 @@ class _ReviewsSheetState extends State<_ReviewsSheet> {
         children: [
           GoAvatar(
             initials: group.initials,
-            color: group.avatarColor,
+            color: group.avatarColor, goName: group.name,
             size: 46,
           ),
           const SizedBox(width: 12),
@@ -304,7 +304,7 @@ class _ReviewCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              GoAvatar(initials: g.initials, color: g.avatarColor, size: 40),
+              GoAvatar(initials: g.initials, color: g.avatarColor, goName: g.name, size: 40),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -371,7 +371,7 @@ class _PendingRow extends StatelessWidget {
         children: [
           GoAvatar(
             initials: group.initials,
-            color: group.avatarColor,
+            color: group.avatarColor, goName: group.name,
             size: 42,
           ),
           const SizedBox(width: 12),

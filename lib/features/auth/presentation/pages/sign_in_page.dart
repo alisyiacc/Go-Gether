@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../profile/data/profile_store.dart';
 import '../widgets/auth_scaffold.dart';
 import '../widgets/auth_switch_link.dart';
 import '../widgets/auth_text_field.dart';
@@ -26,7 +27,8 @@ class _SignInPageState extends State<SignInPage> {
   }
 
   void _onSignIn() {
-    // Mode pratinjau UI: langsung masuk ke beranda tanpa autentikasi.
+    ProfileStore.suggestNameFromEmail(_emailController.text);
+    // TODO: sambungkan ke autentikasi sebelum rilis.
     Navigator.of(context).pushReplacementNamed('/home');
   }
 
