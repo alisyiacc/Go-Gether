@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/constants/country_options.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/app_bottom_nav.dart';
 import '../../../../shared/widgets/page_header.dart';
@@ -21,13 +22,8 @@ class _AgendaPageState extends State<AgendaPage> {
   static const String _all = 'Semua';
   String _country = _all;
 
-  List<String> get _countries => [
-        _all,
-         'Jepang',
-        'Korea',
-        'Thailand',
-        'China',
-      ];
+  /// Daftar negara dibaca dari lib/core/constants/country_options.dart.
+  List<String> get _countries => [_all, ...kCountryOptions];
 
   List<PopupEvent> get _filtered => _country == _all
       ? HomeMockData.events
@@ -103,7 +99,7 @@ class _AgendaPageState extends State<AgendaPage> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                                    if (_filtered.isEmpty)
+                  if (_filtered.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 32),
                       child: Center(
