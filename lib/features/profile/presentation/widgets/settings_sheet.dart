@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/icon_square_button.dart';
+import '../../data/profile_service.dart';
 import '../../data/profile_store.dart';
 
 /// Teks "Tentang & privasi". Pastikan isinya sesuai kebijakan privasi
@@ -57,14 +58,16 @@ class _SettingsSheetState extends State<_SettingsSheet> {
     super.dispose();
   }
 
-  void _saveName() {
-    ProfileStore.setName(_nameController.text);
+  Future<void> _saveName() async {
     FocusScope.of(context).unfocus();
+    await ProfileService.updateName(_nameController.text);
+    if (!mounted) return;
     setState(() => _saved = true);
   }
 
-  void _logout() {
+  Future<void> _logout() async {
     final nav = Navigator.of(context);
+    await ProfileService.logout();
     nav.pop();
     nav.pushNamedAndRemoveUntil('/sign-in', (route) => false);
   }
