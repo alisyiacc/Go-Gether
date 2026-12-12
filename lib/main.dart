@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -38,9 +39,38 @@ class MyApp extends StatelessWidget {
       title: 'GOGether',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      // Skalakan seluruh tampilan agar proporsional di semua lebar HP.
-      builder: (context, child) =>
-          DesignScaler(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) {
+        final scaledChild = DesignScaler(child: child ?? const SizedBox.shrink());
+
+        final screenSize = MediaQuery.of(context).size;
+        if (kIsWeb || screenSize.width > 500) {
+          const double mobileWidth = 412.0;
+          const double mobileHeight = 732.0;
+
+          return ColoredBox(
+            color: Colors.black,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.contain,
+                child: SizedBox(
+                  width: mobileWidth,
+                  height: mobileHeight,
+                  child: MediaQuery(
+                    data: MediaQuery.of(context).copyWith(
+                      size: const Size(mobileWidth, mobileHeight),
+                      padding: EdgeInsets.zero,
+                      viewPadding: EdgeInsets.zero,
+                    ),
+                    child: scaledChild,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
+        return scaledChild;
+      },
       initialRoute: SignInPage.routeName,
       routes: {
         SignInPage.routeName: (_) => const SignInPage(),
