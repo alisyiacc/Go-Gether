@@ -1,11 +1,31 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import 'core/responsive/design_scaler.dart';
+import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/pages/sign_in_page.dart';
 import 'features/auth/presentation/pages/sign_up_page.dart';
 import 'features/shell/presentation/main_shell.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Aplikasi HP: hanya tampil tegak (portrait).
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+
+  // Status bar transparan dengan ikon gelap, navigation bar selaras
+  // dengan warna latar krem aplikasi.
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.dark,
+      statusBarBrightness: Brightness.light,
+      systemNavigationBarColor: AppColors.background,
+      systemNavigationBarIconBrightness: Brightness.dark,
+    ),
+  );
+
   runApp(const MyApp());
 }
 
@@ -18,6 +38,9 @@ class MyApp extends StatelessWidget {
       title: 'GOGether',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      // Skalakan seluruh tampilan agar proporsional di semua lebar HP.
+      builder: (context, child) =>
+          DesignScaler(child: child ?? const SizedBox.shrink()),
       initialRoute: SignInPage.routeName,
       routes: {
         SignInPage.routeName: (_) => const SignInPage(),
