@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../core/api_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/icon_square_button.dart';
 import '../../../community/data/joined_go_store.dart';
@@ -11,10 +12,6 @@ import 'go_avatar.dart';
 import 'neon_art.dart';
 
 /// Bottom sheet "Kenalan dulu sama GO-nya."
-///
-/// Alur: Ya, gabung GO ini -> tampil konfirmasi "sudah bergabung" ->
-/// tombol "Lihat room chat" (tidak langsung pindah halaman).
-/// [fromChat] true bila dibuka dari dalam room chat GO itu sendiri.
 Future<void> showGoDetailSheet(
   BuildContext context,
   GoGroup group, {
@@ -45,14 +42,57 @@ class _GoDetailSheet extends StatefulWidget {
 }
 
 class _GoDetailSheetState extends State<_GoDetailSheet> {
-  // Pemilik GO otomatis dianggap anggota (admin).
   late bool _joined = JoinedGoStore.isJoined(widget.group) ||
       OwnedGoStore.isOwner(widget.group);
   bool _justJoined = false;
+  bool _isJoining = false;
+  late int _memberCount = widget.group.members;
 
-  void _join() {
-    JoinedGoStore.join(widget.group);
+  GoGroup get _updatedGroup => GoGroup(
+        id: widget.group.id,
+        rank: widget.group.rank,
+        initials: widget.group.initials,
+        avatarColor: widget.group.avatarColor,
+        name: widget.group.name,
+        category: widget.group.category,
+        country: widget.group.country,
+        members: _memberCount,
+        rating: widget.group.rating,
+        reviews: widget.group.reviews,
+        seller: widget.group.seller,
+        image: widget.group.image,
+        customDescription: widget.group.customDescription,
+      );
+
+  Future<void> _join() async {
+    if (_isJoining) return;
+    setState(() => _isJoining = true);
+
+    try {
+      if (widget.group.id != null) {
+        final res =
+            await ApiClient.dio.post('/go-groups/${widget.group.id}/join');
+        final data = res.data;
+        if (data is Map) {
+          final serverCount = data['members_count'] ??
+              (data['group'] is Map ? data['group']['members_count'] : null);
+          if (serverCount != null) {
+            _memberCount = int.tryParse('$serverCount') ?? (_memberCount + 1);
+          } else {
+            _memberCount += 1;
+          }
+        }
+      } else {
+        _memberCount += 1;
+      }
+    } catch (_) {
+      _memberCount += 1;
+    }
+
+    JoinedGoStore.join(_updatedGroup);
+    if (!mounted) return;
     setState(() {
+      _isJoining = false;
       _joined = true;
       _justJoined = true;
     });
@@ -63,7 +103,7 @@ class _GoDetailSheetState extends State<_GoDetailSheet> {
     nav.pop();
     nav.push(
       MaterialPageRoute<void>(
-        builder: (_) => ChatRoomPage(group: widget.group),
+        builder: (_) => ChatRoomPage(group: _updatedGroup),
       ),
     );
   }
@@ -124,7 +164,7 @@ class _GoDetailSheetState extends State<_GoDetailSheet> {
 
   // ---------- tampilan sukses gabung ----------
   Widget _buildSuccess({Key? key}) {
-    final group = widget.group;
+    final group = _updatedGroup;
     return Column(
       key: key,
       mainAxisSize: MainAxisSize.min,
@@ -137,8 +177,7 @@ class _GoDetailSheetState extends State<_GoDetailSheet> {
             color: AppColors.lime,
             shape: BoxShape.circle,
           ),
-          child: const Icon(Icons.check_rounded,
-              size: 30, color: AppColors.ink),
+          child: const Icon(Icons.check_rounded, size: 30, color: AppColors.ink),
         ),
         const SizedBox(height: 16),
         Text(
@@ -190,7 +229,7 @@ class _GoDetailSheetState extends State<_GoDetailSheet> {
 
   // ---------- tampilan detail GO ----------
   Widget _buildDetail({Key? key}) {
-    final group = widget.group;
+    final group = _updatedGroup;
     final showChatButton = _joined && !widget.fromChat;
 
     return Column(
@@ -202,7 +241,8 @@ class _GoDetailSheetState extends State<_GoDetailSheet> {
           children: [
             GoAvatar(
               initials: group.initials,
-              color: group.avatarColor, goName: group.name,
+              color: group.avatarColor,
+              goName: group.name,
               size: 54,
             ),
             const SizedBox(width: 14),
@@ -272,7 +312,7 @@ class _GoDetailSheetState extends State<_GoDetailSheet> {
               ),
               const SizedBox(height: 6),
               Text(
-                '${group.country} · ${group.members} anggota',
+                '${group.country} · $_memberCount anggota',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
@@ -312,7 +352,7 @@ class _GoDetailSheetState extends State<_GoDetailSheet> {
         if (!_joined) ...[
           _PrimaryAction(
             icon: Icons.people_outline,
-            label: 'Ya, gabung GO ini',
+            label: _isJoining ? 'Bergabung...' : 'Ya, gabung GO ini',
             onTap: _join,
           ),
           const SizedBox(height: 6),
@@ -323,6 +363,29 @@ class _GoDetailSheetState extends State<_GoDetailSheet> {
             onTap: _openChat,
           ),
           const SizedBox(height: 6),
+        ],
+        if (_joined && !OwnedGoStore.isOwner(widget.group)) ...[
+          SizedBox(
+            width: double.infinity,
+            child: TextButton(
+              onPressed: () async {
+                final nav = Navigator.of(context);
+                await JoinedGoStore.leave(widget.group);
+                nav.pop();
+                if (widget.fromChat) {
+                  nav.maybePop();
+                }
+              },
+              child: Text(
+                'Keluar dari GO',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFFB3412F),
+                ),
+              ),
+            ),
+          ),
         ],
         SizedBox(
           width: double.infinity,

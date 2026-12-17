@@ -17,6 +17,7 @@ class GoGroup {
     required this.reviews,
     required this.seller,
     this.image,
+    this.customDescription,
   });
 
   final int? id;
@@ -30,19 +31,32 @@ class GoGroup {
   final double rating;
   final int reviews;
   final String seller;
-
-  /// Foto banner di detail GO. Kosong = ilustrasi bawaan.
   final ImageProvider? image;
+  final String? customDescription;
 
-  String get description =>
-      'Grup untuk berbagi info dan mengikuti GO $category dari$country. Diskusikan detail '
-      'barang, biaya, dan pembayaran langsung dengan admin. Kamu bebas '
-      'memutuskan sebelum bergabung.';
+  String get description {
+    if (customDescription != null && customDescription!.trim().isNotEmpty) {
+      return customDescription!;
+    }
+    return 'Grup untuk berbagi info dan mengikuti GO $category dari $country. Diskusikan detail '
+        'barang, biaya, dan pembayaran langsung dengan admin. Kamu bebas '
+        'memutuskan sebelum bergabung.';
+  }
+
+  static Color _parseHexColor(String? hex, Color fallback) {
+    if (hex == null || hex.isEmpty) return fallback;
+    final clean = hex.replaceAll('#', '');
+    if (clean.length == 6) {
+      final val = int.tryParse('FF$clean', radix: 16);
+      if (val != null) return Color(val);
+    }
+    return fallback;
+  }
 
   factory GoGroup.fromJson(Map<String, dynamic> json, {int rank = 1}) {
     final name = (json['name'] ?? 'GO Group').toString();
     final words = name.trim().split(RegExp(r'\s+'));
-    final initials = words.length >= 2
+    final fallbackInitials = words.length >= 2
         ? '${words[0][0]}${words[1][0]}'.toUpperCase()
         : name.substring(0, name.length >= 2 ? 2 : 1).toUpperCase();
 
@@ -51,9 +65,10 @@ class GoGroup {
       AppColors.salmon,
       AppColors.lavenderChip,
     ];
-    final color = palette[(rank - 1) % palette.length];
+    final defaultColor = palette[(rank - 1) % palette.length];
+    final color = _parseHexColor(json['avatar_color']?.toString(), defaultColor);
 
-    // Ambil nama seller dari relasi user/seller jika tersedia
+    // Ekstrak nama seller dari relasi Laravel
     String sellerName = 'Seller';
     if (json['seller'] is Map && json['seller']['name'] != null) {
       sellerName = json['seller']['name'].toString();
@@ -63,9 +78,28 @@ class GoGroup {
       sellerName = json['seller_name'].toString();
     }
 
+    // Ekstrak nama kategori dari object relasi Laravel atau string langsung
+    String categoryName = 'Umum';
+    if (json['category'] is Map && json['category']['name'] != null) {
+      categoryName = json['category']['name'].toString();
+    } else if (json['category'] != null) {
+      categoryName = json['category'].toString();
+    }
+
+    // Ekstrak nama negara dari object relasi Laravel atau string langsung
+    String countryName = 'Jepang';
+    if (json['country'] is Map && json['country']['name'] != null) {
+      countryName = json['country']['name'].toString();
+    } else if (json['country'] != null) {
+      countryName = json['country'].toString();
+    }
+
     // Konversi path gambar dari Laravel storage jika ada
     ImageProvider? bannerImage;
-    final rawImage = json['banner_url'] ?? json['image_url'] ?? json['image'];
+    final rawImage = json['avatar_url'] ??
+        json['banner_url'] ??
+        json['image_url'] ??
+        json['image'];
     if (rawImage != null && rawImage.toString().isNotEmpty) {
       final path = rawImage.toString();
       final fullUrl = path.startsWith('http')
@@ -77,16 +111,19 @@ class GoGroup {
     return GoGroup(
       id: json['id'] is int ? json['id'] : int.tryParse('${json['id']}'),
       rank: rank,
-      initials: json['initials']?.toString() ?? initials,
+      initials: (json['initials']?.toString().isNotEmpty ?? false)
+          ? json['initials'].toString()
+          : fallbackInitials,
       avatarColor: color,
       name: name,
-      category: (json['category'] ?? 'Umum').toString(),
-      country: (json['country'] ?? 'Jepang').toString(),
+      category: categoryName,
+      country: countryName,
       members: int.tryParse('${json['members_count'] ?? json['members'] ?? 0}') ?? 0,
       rating: double.tryParse('${json['rating'] ?? json['average_rating'] ?? 5.0}') ?? 5.0,
       reviews: int.tryParse('${json['reviews_count'] ?? json['reviews'] ?? 0}') ?? 0,
       seller: sellerName,
       image: bannerImage,
+      customDescription: json['description']?.toString(),
     );
   }
 }

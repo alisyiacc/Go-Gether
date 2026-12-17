@@ -5,6 +5,19 @@ import 'api_config.dart';
 class ApiClient {
   ApiClient._();
 
+  static String? _memoryToken;
+  static String? get currentToken => _memoryToken;
+
+  static Future<void> setToken(String? token) async {
+    _memoryToken = token;
+    final prefs = await SharedPreferences.getInstance();
+    if (token != null && token.isNotEmpty) {
+      await prefs.setString('auth_token', token);
+    } else {
+      await prefs.remove('auth_token');
+    }
+  }
+
   static final Dio dio = Dio(
     BaseOptions(
       baseUrl: ApiConfig.baseUrl,
@@ -17,8 +30,13 @@ class ApiClient {
   )..interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
-          final prefs = await SharedPreferences.getInstance();
-          final token = prefs.getString('auth_token');
+          String? token = _memoryToken;
+          if (token == null || token.isEmpty) {
+            final prefs = await SharedPreferences.getInstance();
+            token = prefs.getString('auth_token') ??
+                prefs.getString('token') ??
+                prefs.getString('access_token');
+          }
           if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
           }

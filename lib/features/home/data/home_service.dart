@@ -11,7 +11,9 @@ class HomeService {
       final raw = response.data;
       final List<dynamic> list = raw is List
           ? raw
-          : (raw is Map && raw['data'] is List ? raw['data'] : []);
+          : (raw is Map && raw['events'] is List
+              ? raw['events']
+              : (raw is Map && raw['data'] is List ? raw['data'] : []));
 
       if (list.isEmpty) return HomeMockData.events;
 
@@ -34,7 +36,9 @@ class HomeService {
       final raw = response.data;
       final List<dynamic> list = raw is List
           ? raw
-          : (raw is Map && raw['data'] is List ? raw['data'] : []);
+          : (raw is Map && raw['groups'] is List
+              ? raw['groups']
+              : (raw is Map && raw['data'] is List ? raw['data'] : []));
 
       if (list.isEmpty) return HomeMockData.topGroups;
 

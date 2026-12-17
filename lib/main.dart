@@ -7,6 +7,7 @@ import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/pages/sign_in_page.dart';
 import 'features/auth/presentation/pages/sign_up_page.dart';
+import 'features/auth/presentation/pages/splash_gate.dart';
 import 'features/shell/presentation/main_shell.dart';
 
 Future<void> main() async {
@@ -71,8 +72,9 @@ class MyApp extends StatelessWidget {
 
         return scaledChild;
       },
-      initialRoute: SignInPage.routeName,
+      initialRoute: SplashGate.routeName,
       routes: {
+        SplashGate.routeName: (_) => const SplashGate(),
         SignInPage.routeName: (_) => const SignInPage(),
         SignUpPage.routeName: (_) => const SignUpPage(),
         MainShell.routeName: (_) => const MainShell(),

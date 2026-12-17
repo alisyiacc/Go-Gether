@@ -1,23 +1,23 @@
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/api_client.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/dark_button.dart';
 import '../../../../shared/widgets/icon_square_button.dart';
 import '../../../../shared/widgets/sticker.dart';
-import '../../../explore/data/explore_mock_data.dart';
 import '../../../home/domain/go_group.dart';
-import '../../../profile/data/profile_store.dart';
 import '../../data/owned_go_store.dart';
 import '../../data/seller_options.dart';
 import '../../data/seller_status_store.dart';
 import 'multi_choice_chips.dart';
 
-/// Bottom sheet pendaftaran calon seller (3 langkah: data diri, foto KTP,
-/// selesai). Semua data hanya di memori dan tidak dikirim ke mana pun.
+/// Bottom sheet pendaftaran calon seller & pembuatan GO baru ke database Laravel.
 Future<void> showSellerRegistrationSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
@@ -43,22 +43,81 @@ class _SellerRegistrationSheet extends StatefulWidget {
 
 class _SellerRegistrationSheetState extends State<_SellerRegistrationSheet> {
   int _step = 1;
+  bool _isSubmitting = false;
 
   final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _nikController = TextEditingController();
   final TextEditingController _goNameController = TextEditingController();
+  final TextEditingController _descController = TextEditingController();
+
   DateTime? _birthDate;
   final Set<String> _categories = <String>{};
   final Set<String> _countries = <String>{};
 
+  // Mapping nama -> ID database dari Laravel
+  Map<String, int> _categoryIdMap = {};
+  Map<String, int> _countryIdMap = {};
+  List<String> _availableCategories = SellerOptions.categories;
+  List<String> _availableCountries = SellerOptions.countries;
+
   Uint8List? _ktpBytes;
   String? _ktpName;
   String? _pickError;
+  String? _submitError;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchMasterOptions();
+  }
 
   @override
   void dispose() {
     _nameController.dispose();
+    _nikController.dispose();
     _goNameController.dispose();
+    _descController.dispose();
     super.dispose();
+  }
+
+  /// Gabungkan opsi dari database Laravel dengan opsi lengkap SellerOptions
+  Future<void> _fetchMasterOptions() async {
+    try {
+      final response = await ApiClient.dio.get('/go-groups');
+      final data = response.data;
+      if (data is Map && mounted) {
+        final rawCats = (data['categories'] as List?) ?? [];
+        final rawCountries = (data['countries'] as List?) ?? [];
+
+        final catMap = <String, int>{};
+        for (final item in rawCats) {
+          if (item is Map && item['id'] != null && item['name'] != null) {
+            catMap[item['name'].toString()] = int.parse(item['id'].toString());
+          }
+        }
+
+        final countryMap = <String, int>{};
+        for (final item in rawCountries) {
+          if (item is Map && item['id'] != null && item['name'] != null) {
+            countryMap[item['name'].toString()] =
+                int.parse(item['id'].toString());
+          }
+        }
+
+        setState(() {
+          _categoryIdMap = catMap;
+          _countryIdMap = countryMap;
+          _availableCategories = {
+            ...SellerOptions.categories,
+            ...catMap.keys,
+          }.toList();
+          _availableCountries = {
+            ...SellerOptions.countries,
+            ...countryMap.keys,
+          }.toList();
+        });
+      }
+    } catch (_) {}
   }
 
   // ---------- validasi ----------
@@ -79,31 +138,30 @@ class _SellerRegistrationSheetState extends State<_SellerRegistrationSheet> {
   bool get _underAge =>
       _birthDate != null && _ageOf(_birthDate!) < SellerOptions.minAge;
 
-  /// Nama GO sudah dipakai GO lain (contoh maupun milikmu).
+  bool get _nikValid => _nikController.text.trim().length == 16;
+
   bool get _goNameTaken {
     final name = _goNameController.text.trim().toLowerCase();
     if (name.isEmpty) return false;
-    final existing = <String>[
-      ...ExploreMockData.groups.map((g) => g.name),
-      ...OwnedGoStore.owned.value.map((g) => g.name),
-    ];
-    return existing.any((n) => n.toLowerCase() == name);
+    return OwnedGoStore.owned.value
+        .any((g) => g.name.toLowerCase() == name);
   }
 
   bool get _step1Valid =>
       _nameController.text.trim().isNotEmpty &&
+      _nikValid &&
       _goNameController.text.trim().isNotEmpty &&
       !_goNameTaken &&
       _isAdult &&
       _categories.isNotEmpty &&
       _countries.isNotEmpty;
 
-  // ---------- membuat GO ----------
+  // ---------- kirim ke Laravel ----------
 
-  static const List<Color> _avatarColors = [
-    AppColors.lime,
-    AppColors.salmon,
-    AppColors.lavenderChip,
+  static const List<String> _hexColors = [
+    '#D9F99D',
+    '#FDA4AF',
+    '#DDD6FE',
   ];
 
   String _initialsOf(String name) {
@@ -115,29 +173,98 @@ class _SellerRegistrationSheetState extends State<_SellerRegistrationSheet> {
     return (t.length >= 2 ? t.substring(0, 2) : t).toUpperCase();
   }
 
-  /// Dipanggil saat foto KTP dikirim: membuat GO milik user lalu menandai
-  /// status seller sebagai Registered.
-  void _finishRegistration() {
-    final goName = _goNameController.text.trim();
-    OwnedGoStore.add(
-      GoGroup(
-        rank: 0,
-        initials: _initialsOf(goName),
-        avatarColor:
-            _avatarColors[OwnedGoStore.owned.value.length % _avatarColors.length],
-        name: goName,
-        category:
-            SellerOptions.categories.where(_categories.contains).join(', '),
-        country: SellerOptions.countries.where(_countries.contains).join(', '),
-        members: 1,
-        rating: 0,
-        reviews: 0,
-        // Yang tampil ke publik adalah nama panggilan, bukan nama di KTP.
-        seller: ProfileStore.name.value,
-      ),
-    );
-    SellerStatusStore.markRegistered();
-    setState(() => _step = 3);
+  Future<void> _submitToBackend() async {
+    if (_ktpBytes == null || _isSubmitting) return;
+
+    setState(() {
+      _isSubmitting = true;
+      _submitError = null;
+    });
+
+    try {
+      // 1. Daftarkan user sebagai Seller ke POST /api/seller/register
+     final formData = FormData.fromMap({
+        'full_name': _nameController.text.trim(),
+        'nik': _nikController.text.trim(),
+        if (ApiClient.currentToken != null) 'token': ApiClient.currentToken,
+        'ktp_photo': MultipartFile.fromBytes(
+          _ktpBytes!,
+          filename: _ktpName ?? 'ktp_seller.jpg',
+        ),
+      });
+
+      try {
+        await ApiClient.dio.post('/seller/register', data: formData);
+      } on DioException catch (e) {
+        // Status 409 berarti user sudah terdaftar sebagai seller -> lanjut buat GO
+        if (e.response?.statusCode != 409) {
+          rethrow;
+        }
+      }
+
+      // 2. Pastikan ID kategori & negara tersedia
+      if (_categoryIdMap.isEmpty || _countryIdMap.isEmpty) {
+        await _fetchMasterOptions();
+      }
+
+      final orderedCats = _availableCategories.where(_categories.contains).toList();
+      final orderedCountries = _availableCountries.where(_countries.contains).toList();
+      final primaryCategory = orderedCats.first;
+      final primaryCountry = orderedCountries.first;
+
+      final categoryId = _categoryIdMap[primaryCategory] ?? 1;
+      final countryId = _countryIdMap[primaryCountry] ?? 1;
+      final goName = _goNameController.text.trim();
+      final colorHex =
+          _hexColors[OwnedGoStore.owned.value.length % _hexColors.length];
+
+      final autoDesc =
+          'Grup GO ${orderedCats.join(', ')} dari ${orderedCountries.join(', ')}.';
+
+      // 3. Simpan Grup GO baru ke tabel go_groups via POST /api/seller/go-groups
+      final goResponse = await ApiClient.dio.post(
+        '/seller/go-groups',
+        data: {
+          'name': goName,
+          'country_id': countryId,
+          'category_id': categoryId,
+          'initials': _initialsOf(goName),
+          'avatar_color': colorHex,
+          'description': _descController.text.trim().isNotEmpty
+              ? _descController.text.trim()
+              : autoDesc,
+        },
+      );
+
+      final groupJson = goResponse.data['group'];
+      if (groupJson is Map) {
+        OwnedGoStore.add(
+          GoGroup.fromJson(Map<String, dynamic>.from(groupJson)),
+        );
+      }
+
+      SellerStatusStore.markRegistered();
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _step = 3;
+      });
+    } on DioException catch (e) {
+      if (!mounted) return;
+      final msg = e.response?.data is Map && e.response?.data['message'] != null
+          ? e.response!.data['message'].toString()
+          : 'Gagal menyimpan data ke server. Pastikan backend aktif.';
+      setState(() {
+        _isSubmitting = false;
+        _submitError = msg;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+        _submitError = 'Terjadi kesalahan: $e';
+      });
+    }
   }
 
   String _formatDate(DateTime d) =>
@@ -181,7 +308,9 @@ class _SellerRegistrationSheetState extends State<_SellerRegistrationSheet> {
 
   void _toggle(Set<String> set, String value) {
     setState(() {
-      if (!set.remove(value)) set.add(value);
+      if (!set.remove(value)) {
+        set.add(value);
+      }
     });
   }
 
@@ -270,7 +399,7 @@ class _SellerRegistrationSheetState extends State<_SellerRegistrationSheet> {
       ),
       const SizedBox(height: 14),
       Text(
-        'Ceritakan rencana GO-mu. Nama dan tanggal lahir harus sesuai KTP.',
+        'Ceritakan rencana GO-mu. Nama, NIK, dan tanggal lahir harus sesuai KTP.',
         style: _descStyle,
       ),
       const SizedBox(height: 18),
@@ -280,7 +409,6 @@ class _SellerRegistrationSheetState extends State<_SellerRegistrationSheet> {
         controller: _nameController,
         onChanged: (_) => setState(() {}),
         textCapitalization: TextCapitalization.words,
-        textInputAction: TextInputAction.done,
         cursorColor: AppColors.ink,
         style: GoogleFonts.plusJakartaSans(
           fontSize: 14.5,
@@ -302,6 +430,49 @@ class _SellerRegistrationSheetState extends State<_SellerRegistrationSheet> {
           focusedBorder: _border(AppColors.ink),
         ),
       ),
+      const SizedBox(height: 16),
+      Text('NIK (16 digit sesuai KTP)', style: _labelStyle),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _nikController,
+        onChanged: (_) => setState(() {}),
+        keyboardType: TextInputType.number,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(16),
+        ],
+        cursorColor: AppColors.ink,
+        style: GoogleFonts.plusJakartaSans(
+          fontSize: 14.5,
+          fontWeight: FontWeight.w500,
+          color: AppColors.ink,
+        ),
+        decoration: InputDecoration(
+          hintText: 'Contoh: 3515081234560001',
+          hintStyle: GoogleFonts.plusJakartaSans(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w500,
+            color: AppColors.hint,
+          ),
+          filled: true,
+          fillColor: AppColors.white,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          enabledBorder: _border(
+            _nikController.text.isNotEmpty && !_nikValid
+                ? AppColors.alert
+                : AppColors.inputBorder,
+          ),
+          focusedBorder: _border(AppColors.ink),
+        ),
+      ),
+      if (_nikController.text.isNotEmpty && !_nikValid) ...[
+        const SizedBox(height: 6),
+        Text(
+          'NIK harus tepat 16 digit (${_nikController.text.length}/16).',
+          style: _helperStyle.copyWith(color: AppColors.alert),
+        ),
+      ],
       const SizedBox(height: 16),
       Text('Tanggal lahir sesuai KTP', style: _labelStyle),
       const SizedBox(height: 8),
@@ -393,7 +564,7 @@ class _SellerRegistrationSheetState extends State<_SellerRegistrationSheet> {
       Text('Boleh pilih lebih dari satu.', style: _helperStyle),
       const SizedBox(height: 10),
       MultiChoiceChips(
-        options: SellerOptions.categories,
+        options: _availableCategories,
         selected: _categories,
         onToggle: (v) => _toggle(_categories, v),
       ),
@@ -403,7 +574,7 @@ class _SellerRegistrationSheetState extends State<_SellerRegistrationSheet> {
       Text('Boleh pilih lebih dari satu.', style: _helperStyle),
       const SizedBox(height: 10),
       MultiChoiceChips(
-        options: SellerOptions.countries,
+        options: _availableCountries,
         selected: _countries,
         onToggle: (v) => _toggle(_countries, v),
       ),
@@ -429,7 +600,7 @@ class _SellerRegistrationSheetState extends State<_SellerRegistrationSheet> {
       ),
       const SizedBox(height: 16),
       GestureDetector(
-        onTap: _pickKtpFromGallery,
+        onTap: _isSubmitting ? null : _pickKtpFromGallery,
         child: CustomPaint(
           painter: DashedBorderPainter(
             color: AppColors.purple.withValues(alpha: 0.55),
@@ -484,11 +655,29 @@ class _SellerRegistrationSheetState extends State<_SellerRegistrationSheet> {
         const SizedBox(height: 8),
         Text(_pickError!, style: _helperStyle.copyWith(color: AppColors.alert)),
       ],
+      if (_submitError != null) ...[
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.alert.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.alert),
+          ),
+          child: Text(
+            _submitError!,
+            style: _helperStyle.copyWith(color: AppColors.alert),
+          ),
+        ),
+      ],
       const SizedBox(height: 16),
       DarkButton(
-        label: 'Kirim foto KTP',
+        label: _isSubmitting ? 'Menyimpan ke server...' : 'Kirim & Buat GO',
         showArrow: false,
-        onPressed: _ktpBytes != null ? _finishRegistration : null,
+        onPressed: (_ktpBytes != null && !_isSubmitting)
+            ? _submitToBackend
+            : null,
       ),
     ];
   }
@@ -523,8 +712,8 @@ class _SellerRegistrationSheetState extends State<_SellerRegistrationSheet> {
       ),
       const SizedBox(height: 10),
       Text(
-        '${_goNameController.text.trim()} sudah dibuat dan tampil di tab '
-        'Your GO.',
+        '${_goNameController.text.trim()} sudah tersimpan ke database dan '
+        'langsung tampil di tab Your GO serta Halaman Jelajah.',
         textAlign: TextAlign.center,
         style: _descStyle,
       ),
