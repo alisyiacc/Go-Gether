@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\GoGroup;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -10,6 +11,33 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
+    // Susun data user + status seller + GO milik & GO yang diikuti
+    private function buildUserPayload(User $user): array
+    {
+        $isSeller = $user->sellerApplication()->exists()
+            || $user->managedGoGroups()->exists();
+
+        $ownedGroups = $user->managedGoGroups()
+            ->with(['country', 'category', 'seller:id,name'])
+            ->withCount('members')
+            ->get();
+
+        $joinedGroups = GoGroup::where('seller_id', '!=', $user->id)
+            ->whereHas('members', function ($q) use ($user) {
+                $q->where('user_id', $user->id);
+            })
+            ->with(['country', 'category', 'seller:id,name'])
+            ->withCount('members')
+            ->get();
+
+        return [
+            'user' => $user,
+            'is_seller' => $isSeller,
+            'owned_groups' => $ownedGroups,
+            'joined_groups' => $joinedGroups,
+        ];
+    }
+
     // 1. Register Akun Baru
     public function register(Request $request)
     {
@@ -27,11 +55,10 @@ class AuthController extends Controller
 
         $token = $user->createToken('auth_token')->plainTextToken;
 
-        return response()->json([
-            'message' => 'Registrasi berhasil',
-            'user' => $user,
-            'token' => $token,
-        ], 201);
+        return response()->json(array_merge(
+            ['message' => 'Registrasi berhasil', 'token' => $token],
+            $this->buildUserPayload($user)
+        ), 201);
     }
 
     // 2. Login
@@ -52,19 +79,16 @@ class AuthController extends Controller
 
         $token = $user->createToken('auth_token')->plainTextToken;
 
-        return response()->json([
-            'message' => 'Login berhasil',
-            'user' => $user,
-            'token' => $token,
-        ]);
+        return response()->json(array_merge(
+            ['message' => 'Login berhasil', 'token' => $token],
+            $this->buildUserPayload($user)
+        ));
     }
 
     // 3. Cek Profil User yang Sedang Login (GET /api/me)
     public function me(Request $request)
     {
-        return response()->json([
-            'user' => $request->user(),
-        ]);
+        return response()->json($this->buildUserPayload($request->user()));
     }
 
     // 4. Logout (Hapus Token)
