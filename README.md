@@ -1,17 +1,38 @@
-# gogether
+# GOGether
 
-A new Flutter project.
+Aplikasi komunitas Go (Group Order) untuk menghubungkan seller dan pembeli merch luar negeri.
 
-## Getting Started
+## Struktur Proyek
 
-This project is a starting point for a Flutter application.
+| Bagian | Teknologi | Lokasi |
+|---|---|---|
+| Frontend | Flutter (Web/Mobile) | `lib/`, `android/`, `ios/`, `assets/` |
+| Backend | Laravel (PHP) | `backend/` |
+| API | REST API (Laravel Sanctum) | `backend/routes/api.php`, dokumentasi di `API.md` |
+| Script Database | MySQL | `backend/database/gogether.sql` |
 
-A few resources to get you started if this is your first Flutter project:
+## Cara Menjalankan
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+### 1. Database
+1. Buat database MySQL bernama `gogether`.
+2. Impor `backend/database/gogether.sql`.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+### 2. Backend
+```
+cd backend
+composer install
+copy .env.example .env
+php artisan key:generate
+php artisan serve
+```
+Atur koneksi database di `backend/.env` (`DB_DATABASE=gogether`, dst).
+Server berjalan di `http://127.0.0.1:8000`.
+
+### 3. Frontend
+```
+flutter pub get
+flutter run -d chrome --web-port 5000
+```
+
+## Dokumentasi API
+Lihat [API.md](API.md).
